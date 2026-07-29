@@ -1,0 +1,38 @@
+name: Deploy to Netlify
+
+# Builds the Buzzard_Jenkins app on GitHub's runners (which have network access)
+# and deploys it to the "low-contrast" Netlify site. This exists because the
+# authoring sandbox cannot reach Netlify's API directly.
+#
+# One-time setup: add a repository secret named NETLIFY_AUTH_TOKEN
+# (Netlify -> User settings -> Applications -> New access token).
+# The site id below is public and safe to commit.
+
+on:
+  push:
+    branches:
+      - claude/buzzard-jenkins-folder-98dskl
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Buzzard_Jenkins
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy to Netlify (production)
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: >
+          npx --yes netlify-cli@latest deploy
+          --dir=dist --prod
+          --site=6fa5e838-fa20-4d60-8f46-3b2357f7efa2
+          --message="Deploy ${{ github.sha }}"
