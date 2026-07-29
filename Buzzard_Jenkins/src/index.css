@@ -1,0 +1,116 @@
+@import 'tailwindcss';
+
+/* Design tokens (HANDOFF §6): near-black ground, off-white type, one amber
+   signal accent used ONLY for live interactive values (contrast score, active
+   guard). Everything else desaturated steel so the eye is pulled to the number
+   the user is changing. Register: rangefinder / instrument panel, not health app. */
+@theme {
+  --color-ground: #0b0c0e;
+  --color-panel: #131417;
+  --color-panel-2: #17191d;
+  --color-line: #22262d;
+  --color-line-bright: #313742;
+  --color-ink: #eceae4;
+  --color-muted: #8a9099;
+  --color-faint: #565c65;
+  --color-signal: #ff9f1c;
+  --color-signal-dim: #b06d16;
+
+  /* Subject-world palette: fair scalp + dirty-blond hair, used by the Head canvas. */
+  --color-scalp: #e7ccb4;
+  --color-hair: #a07d4e;
+
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Tight Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Live numeric values must not jitter as they change (HANDOFF §6). */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  /* Keyboard focus is part of the quality floor. */
+  :where(button, a, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  /* Range sliders: desaturated track, amber thumb (a live control). */
+  input[type='range'].range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 34px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type='range'].range::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-line-bright);
+  }
+  input[type='range'].range::-moz-range-track {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-line-bright);
+  }
+  input[type='range'].range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -9px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-signal) 22%, transparent);
+  }
+  input[type='range'].range::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: var(--color-signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-signal) 22%, transparent);
+  }
+
+  /* Marching-ants for directional (grain) arrows in the procedure diagram. */
+  @keyframes march {
+    to {
+      stroke-dashoffset: -20;
+    }
+  }
+  .march {
+    stroke-dasharray: 7 5;
+    animation: march 0.9s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
