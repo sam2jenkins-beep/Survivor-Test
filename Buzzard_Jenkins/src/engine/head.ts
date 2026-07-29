@@ -41,7 +41,12 @@ export interface Follicle {
 // face. U-shaped: low y at center, high y at the sides.
 export function hairBoundaryY(x: number): number {
   const dx = (x - SKULL.cx) / SKULL.rx // -1..1
-  return 150 + 80 * dx * dx // center 150, sides ~230 (down to ear level)
+  const base = 150 + 80 * dx * dx // center 150, sides ~230 (down to ear level)
+  // Gentle low-frequency irregularity so the front hairline reads as a real,
+  // slightly uneven edge rather than a hard mechanical arc. Deterministic in x,
+  // amplitude ~5px so zones and the contrast score are unaffected.
+  const ripple = 3.5 * Math.sin(x * 0.19) + 2 * Math.sin(x * 0.41 + 0.8)
+  return base + ripple
 }
 
 export function inSkull(x: number, y: number): boolean {

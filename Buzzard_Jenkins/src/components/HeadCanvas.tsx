@@ -15,7 +15,6 @@ interface Props {
 
 const HAIR = '#a07d4e'
 const SCALP = '#e7ccb4'
-const SCALP_SHADE = '#d8b795'
 
 type ZoneMap = Record<ZoneName, number>
 
@@ -35,7 +34,8 @@ function targetsFor(topMm: number, sideMm: number) {
 // draws them all (solid mass).
 function drawProb(apparent: number): number {
   // Steep curve so a thin crown clearly shows scalp while dense sides stay solid.
-  return Math.min(1, Math.max(0.08, (apparent - 0.33) / 0.62))
+  // A low floor keeps the sparse crown genuinely see-through (the ring of fire).
+  return Math.min(1, Math.max(0.05, (apparent - 0.34) / 0.6))
 }
 function clamp01(x: number): number {
   return Math.min(1, Math.max(0, x))
@@ -135,31 +135,110 @@ export default function HeadCanvas({
   }
 
   function drawHeadBase(ctx: CanvasRenderingContext2D) {
-    // Neck
-    ctx.fillStyle = SCALP_SHADE
+    const L = light.current // -1 below .. 0 front .. 1 overhead
+    const WARM = '120,80,55' // warm core-shadow tint, reused
+
+    // Grounding contact shadow beneath the neck, so the head sits in space.
+    ctx.save()
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'
+    ctx.filter = 'blur(6px)'
     ctx.beginPath()
-    ctx.roundRect(126, 296, 68, 74, 12)
+    ctx.ellipse(160, 366, 58, 12, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.filter = 'none'
+    ctx.restore()
+
+    // Neck: a tapered cylinder with side shading, widening slightly into shoulders.
+    const neckGrad = ctx.createLinearGradient(120, 0, 200, 0)
+    neckGrad.addColorStop(0, shade(SCALP, -0.16))
+    neckGrad.addColorStop(0.5, shade(SCALP, -0.04))
+    neckGrad.addColorStop(1, shade(SCALP, -0.18))
+    ctx.fillStyle = neckGrad
+    ctx.beginPath()
+    ctx.moveTo(132, 298)
+    ctx.lineTo(188, 298)
+    ctx.lineTo(196, 372)
+    ctx.lineTo(124, 372)
+    ctx.closePath()
     ctx.fill()
 
-    // Ears
-    ctx.fillStyle = SCALP_SHADE
-    for (const ex of [42, 278]) {
+    // Ears: skin ellipse + inner concha shadow so they read as ears, not blobs.
+    for (const [ex, sign] of [
+      [46, -1],
+      [274, 1],
+    ] as const) {
+      ctx.fillStyle = shade(SCALP, -0.03)
       ctx.beginPath()
-      ctx.ellipse(ex, 196, 15, 26, 0, 0, Math.PI * 2)
+      ctx.ellipse(ex, 192, 16, 27, sign * 0.12, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = `rgba(${WARM},0.30)`
+      ctx.beginPath()
+      ctx.ellipse(ex + sign * 2, 195, 7, 15, sign * 0.12, 0, Math.PI * 2)
       ctx.fill()
     }
 
-    // Head (egg): skull ellipse with a soft top-lit gradient.
-    const g = ctx.createLinearGradient(0, 20, 0, 340)
-    const lift = 0.12 + 0.06 * light.current // overhead light brightens the crown
-    g.addColorStop(0, shade(SCALP, lift))
-    g.addColorStop(0.55, SCALP)
-    g.addColorStop(1, shade(SCALP, -0.1))
-    ctx.fillStyle = g
+    // Head: skull ellipse with a volumetric radial gradient (a lit sphere with a
+    // terminator), so it reads as a rounded head rather than a flat egg. The
+    // light source lifts and centres as the M8 angle goes overhead.
+    const gy = 118 - L * 44
+    const rg = ctx.createRadialGradient(150, gy, 18, 160, 196, 208)
+    rg.addColorStop(0, shade(SCALP, 0.1 + 0.05 * Math.max(0, L)))
+    rg.addColorStop(0.45, SCALP)
+    rg.addColorStop(0.82, shade(SCALP, -0.07))
+    rg.addColorStop(1, shade(SCALP, -0.17))
+    ctx.fillStyle = rg
     ctx.beginPath()
     ctx.ellipse(160, 172, 120, 150, 0, 0, Math.PI * 2)
     ctx.fill()
 
+    // Facial form — mannequin, no features. Soft planar shadows only: lateral
+    // cheek/jaw core shadows, a jaw taper toward the chin, a faint brow plane
+    // break, and a central T-zone highlight. Enough to imply a face; never a
+    // caricature.
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(160, 172, 120, 150, 0, 0, Math.PI * 2)
+    ctx.clip()
+
+    const cheeks = ctx.createLinearGradient(40, 0, 280, 0)
+    cheeks.addColorStop(0, `rgba(${WARM},0.22)`)
+    cheeks.addColorStop(0.22, `rgba(${WARM},0)`)
+    cheeks.addColorStop(0.78, `rgba(${WARM},0)`)
+    cheeks.addColorStop(1, `rgba(${WARM},0.22)`)
+    ctx.fillStyle = cheeks
+    ctx.fillRect(40, 176, 240, 150)
+
+    const jaw = ctx.createLinearGradient(0, 250, 0, 322)
+    jaw.addColorStop(0, `rgba(${WARM},0)`)
+    jaw.addColorStop(1, `rgba(${WARM},0.24)`)
+    ctx.fillStyle = jaw
+    ctx.fillRect(56, 250, 208, 80)
+
+    const brow = ctx.createLinearGradient(0, 152, 0, 202)
+    brow.addColorStop(0, `rgba(${WARM},0)`)
+    brow.addColorStop(0.5, `rgba(${WARM},0.1)`)
+    brow.addColorStop(1, `rgba(${WARM},0)`)
+    ctx.fillStyle = brow
+    ctx.fillRect(72, 152, 176, 50)
+
+    const tzone = ctx.createLinearGradient(140, 0, 180, 0)
+    const tAlpha = 0.05 + 0.04 * Math.max(0, -L) // front/below light lifts the T-zone
+    tzone.addColorStop(0, 'rgba(255,251,242,0)')
+    tzone.addColorStop(0.5, `rgba(255,251,242,${tAlpha})`)
+    tzone.addColorStop(1, 'rgba(255,251,242,0)')
+    ctx.fillStyle = tzone
+    ctx.fillRect(140, 176, 40, 132)
+    ctx.restore()
+
+    // Crown rim light: a thin bright arc along the top edge to separate the head
+    // from the near-black ground. Strengthens as light goes overhead.
+    ctx.save()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = `rgba(255,251,242,${0.1 + 0.08 * Math.max(0, L)})`
+    ctx.beginPath()
+    ctx.ellipse(160, 172, 119, 149, 0, Math.PI * 1.16, Math.PI * 1.84)
+    ctx.stroke()
+    ctx.restore()
 
     // Scalp wash across the hair-bearing region: a touch warmer/darker than the
     // face so that where hair is sparse it reads as scalp, not forehead.
@@ -176,7 +255,7 @@ export default function HeadCanvas({
     ctx.clip()
     ctx.beginPath()
     ctx.ellipse(160, 172, 120, 150, 0, 0, Math.PI * 2)
-    ctx.fillStyle = 'rgba(150,104,70,0.16)'
+    ctx.fillStyle = `rgba(${WARM},0.17)`
     ctx.fill()
     ctx.restore()
   }
@@ -196,16 +275,24 @@ export default function HeadCanvas({
       // field breathes smoothly as density interpolates.
       const gate = clamp01((drawProb(apparent) - f.seed) / 0.12)
       if (gate <= 0) continue
-      const baseAlpha = 0.62 + 0.38 * clamp01((apparent - 0.3) / 0.7)
+      // Dense zones read fuller (higher opacity, deeper root tone); sparse zones
+      // stay light and airy so the scalp genuinely shows between strands.
+      const fill = clamp01((apparent - 0.3) / 0.7)
+      const baseAlpha = 0.6 + 0.4 * fill
       const alpha = baseAlpha * gate
       const len = (2.1 + mm * 0.55) * f.lenJitter
-      const lw = 1.4 + mm * 0.05
+      const lw = 1.35 + mm * 0.05
       const tone = 0.85 + f.seed * 0.28
-      ctx.strokeStyle = withAlpha(shade(HAIR, (tone - 1) * 0.4), alpha)
+      // Slightly darker at the root end on dense zones adds body without a second
+      // stroke: bias the base tone down as fill rises.
+      const strokeHex = shade(HAIR, (tone - 1) * 0.4 - fill * 0.06)
+      const dx = Math.cos(f.angle) * len
+      const dy = Math.sin(f.angle) * len
+      ctx.strokeStyle = withAlpha(strokeHex, alpha)
       ctx.lineWidth = lw
       ctx.beginPath()
       ctx.moveTo(f.x, f.y)
-      ctx.lineTo(f.x + Math.cos(f.angle) * len, f.y + Math.sin(f.angle) * len)
+      ctx.lineTo(f.x + dx, f.y + dy)
       ctx.stroke()
     }
     ctx.restore()
